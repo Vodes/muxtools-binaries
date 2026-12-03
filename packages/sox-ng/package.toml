@@ -2,14 +2,14 @@ schema_version = 1
 name = "sox-ng"
 # Upstream description: https://codeberg.org/sox_ng/sox_ng
 description = "SoX_ng audio conversion and inspection tools, packaged as sox and soxi."
-version = "14.9.0"
-version_code = 5
+version = "14.9.0.1"
+version_code = 6
 type = "source-build"
 
 [source]
 repository = "https://codeberg.org/sox_ng/sox_ng.git"
-tag = "sox_ng-14.9.0"
-commit = "6edd3b3ae204908101a8c1bd54903971e0393b4d"
+tag = "sox_ng-14.9.0.1"
+commit = "85cc370cd163c475171e6bb926777f1f83e2dcf5"
 
 [dependencies.zlib]
 repository = "https://github.com/madler/zlib.git"
