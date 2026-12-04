@@ -1,4 +1,3 @@
-import tomllib
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -16,7 +15,22 @@ recipe = load_recipe(ROOT, "svtav1-tritium")
 
 
 def definition():
-    return tomllib.loads((ROOT / "packages/svtav1-tritium/package.toml").read_text())
+    return {
+        "name": "svtav1-tritium",
+        "version": "2026-11-07-1234567",
+        "version_code": 1,
+        "type": "source-build",
+        "source": {
+            "repository": "https://example.test/svt",
+            "tag": "pgo-build-2026-11-07-1234567",
+            "commit": "1234567" + "0" * 33,
+        },
+        "dependencies": {
+            "example": {"repository": "https://example.test/dependency", "tag": "v1.0", "commit": "0" * 40}
+        },
+        "targets": {"linux-x86_64": {}},
+        "executables": {"SvtAv1EncApp": ["--version"]},
+    }
 
 
 def release(tag="pgo-build-2026-11-08-abcdef0", **kwargs):
@@ -131,7 +145,7 @@ def test_shared_encoder_configuration(tmp_path, fork, windows):
     ctx.target_info.arch = "x86_64"
     ctx.target_info.executable_suffix = ".exe" if windows else ""
     ctx.cmake.return_value = tmp_path / "result"
-    version_tag = "2026-11-07-25c3e38" if fork == "tritium" else None
+    version_tag = "2026-11-07-1234567" if fork == "tritium" else None
     build_encoder(ctx, essential=fork == "essential", ffms2=fork == "tritium", version_tag=version_tag)
     build_pin = ctx.source.call_args.args[1]
     assert build_pin.tag == (version_tag or "upstream-tag")
