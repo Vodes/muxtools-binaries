@@ -8,15 +8,20 @@ import pytest
 from muxtools_binaries.artifacts import pack, read_metadata
 from muxtools_binaries.checks import default_checks
 from muxtools_binaries.io import sha256
+from muxtools_binaries.models import GitSource
 from muxtools_binaries.release import (
     GitHub,
+    TargetArtifacts,
     _publish_catalog,
     _publish_package,
+    _release_body,
+    _source_summary,
     _update_catalog,
     collect,
     publish,
     release_allowed,
 )
+from muxtools_binaries.updates import latest_tag
 
 
 def test_release_gate():
@@ -27,6 +32,68 @@ def test_release_gate():
     assert not release_allowed("pull_request", "refs/heads/main", True)
     assert not release_allowed("workflow_dispatch", "refs/heads/topic", True)
     assert not release_allowed("workflow_dispatch", "refs/heads/main", False)
+
+
+@pytest.mark.parametrize(
+    ("host", "commit_path"),
+    [("github.com", "/commit/"), ("codeberg.org", "/commit/"), ("gitlab.com", "/-/commit/")],
+)
+def test_source_summary_links_known_hosts(host, commit_path):
+    repo = f"https://{host}/owner/repo"
+    sha = "1234567890" * 4
+    pin = GitSource(repository=repo + ".git", tag="v1.0", commit=sha)
+    assert _source_summary("tool", pin.model_dump()) == (
+        f"**Source:** [tool]({repo}) `v1.0` @ [`1234567`]({repo}{commit_path}{sha})"
+    )
+    assert "commit_url_template" not in pin.model_dump()
+
+
+def test_source_summary_uses_current_sha_in_template(monkeypatch):
+    repo = "https://example.test/owner/repo"
+    pin = GitSource(repository=repo, tag="v1.0", commit="a" * 40)
+    assert _source_summary("tool", pin.model_dump()) == f"**Source:** [tool]({repo}) `v1.0` @ `aaaaaaa`"
+
+    pin = GitSource(**pin.model_dump(), commit_url_template="https://browse.example.test/changes?id={sha}")
+    new_sha = "b" * 40
+    monkeypatch.setattr(
+        "muxtools_binaries.updates.subprocess.run", lambda *a, **kw: Mock(stdout=f"{new_sha}\trefs/tags/v2.0\n")
+    )
+    updated = latest_tag(pin.model_dump())
+    assert _source_summary("tool", updated) == (
+        f"**Source:** [tool]({repo}) `v2.0` @ [`bbbbbbb`](https://browse.example.test/changes?id={new_sha})"
+    )
+
+
+def test_release_body_groups_compilers_and_lto(tmp_path):
+    metadata = {
+        "description": "Audio encoder",
+        "source": {"url": "https://example.test/encoder.tar.gz"},
+        "provenance": {"type": "source-build"},
+        "build": {"toolchain": "clang", "compiler_version": "clang version 22.1.0", "lto": "thin"},
+    }
+    artifact = (tmp_path / "test.tar.zst", metadata, "digest")
+    targets: TargetArtifacts = {"linux-x86_64": artifact, "linux-arm64": artifact}
+    assert _release_body("tool", targets) == (
+        "Audio encoder\n\n**Source:** [Source archive](https://example.test/encoder.tar.gz)"
+        " · **Compiler:** clang version 22.1.0 · **LTO:** Thin"
+    )
+
+    targets["windows-x86_64"] = (artifact[0], dict(metadata, build={"compiler": "gcc", "lto": False}), "digest")
+    assert _release_body("tool", targets) == (
+        "Audio encoder\n\n**Source:** [Source archive](https://example.test/encoder.tar.gz)\n\n"
+        "- linux-arm64, linux-x86_64 · **Compiler:** clang version 22.1.0 · **LTO:** Thin\n"
+        "- windows-x86_64 · **Compiler:** gcc · **LTO:** Off"
+    )
+
+
+def test_release_body_for_imported_build(tmp_path):
+    metadata = {
+        "provenance": {"type": "external-build", "provider": "Vodes/ffmpeg-mt"},
+        "build": {"toolchain": "clang"},
+    }
+    assert _release_body("ffmpeg", {"linux-arm64": (tmp_path, metadata, "digest")}) == (
+        "**Imported build:** Vodes/ffmpeg-mt"
+    )
 
 
 @pytest.fixture
@@ -156,7 +223,8 @@ def test_failed_upload_does_not_publish_catalog(releases, package, monkeypatch):
 
 @pytest.mark.parametrize("releases", ["", "A tool for café audio.\nIncludes an inspector."], indirect=True)
 @pytest.mark.parametrize("event", ["workflow_dispatch", "push"])
-def test_catalog_provides_and_nested_versions(releases, package, event, monkeypatch):
+@pytest.mark.parametrize("retry", [False, True])
+def test_catalog_provides_and_nested_versions(releases, package, event, retry, monkeypatch):
     monkeypatch.setenv("GITHUB_EVENT_NAME", event)
     monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     monkeypatch.setenv("GITHUB_RUN_ID", "fixture-run")
@@ -166,19 +234,31 @@ def test_catalog_provides_and_nested_versions(releases, package, event, monkeypa
         "packages": {package.name: {"provides": ["old-tool"], "versions": {"previous": previous}}},
     }
     api = Mock()
-    api.release.side_effect = lambda tag: {"id": 1, "draft": False} if tag == "catalog-v1" else None
-    api.ensure_release.return_value = {"id": 2, "draft": True}
+    draft = {"id": 2, "draft": True, "body": "Previous draft body"}
+
+    def release(tag):
+        if tag == "catalog-v1":
+            return {"id": 1, "draft": False}
+        return draft if retry else None
+
+    api.release.side_effect = release
+    api.ensure_release.return_value = draft
     api.request.return_value = [{"id": 3, "name": "versions.json"}]
     api.asset_bytes.return_value = json.dumps(old_catalog).encode()
     published = {}
 
     def upload(release, path, **kwargs):
+        if release["id"] == draft["id"]:
+            assert all(call.args[0] != "PATCH" for call in api.request.call_args_list)
         if path.name == "versions.json":
             published.update(json.loads(path.read_text()))
 
     api.upload.side_effect = upload
     monkeypatch.setattr("muxtools_binaries.release.GitHub", lambda _: api)
     publish(releases, releases, "example/repo", True)
+    summary = "**Source:** [example](https://example.test/source) `v1.0` @ `0000000` · **Compiler:** gcc · **LTO:** Off"
+    body = f"{package.description}\n\n{summary}" if package.description else summary
+    api.request.assert_any_call("PATCH", "/releases/2", json={"draft": False, "make_latest": "false", "body": body})
     entry = published["packages"][package.name]
     assert published["schema_version"] == 1
     assert entry.get("description", "") == package.description

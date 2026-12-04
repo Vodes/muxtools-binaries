@@ -4,7 +4,7 @@ import re
 import tempfile
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import httpx2
 
@@ -21,6 +21,71 @@ def release_allowed(event: str, ref: str, publish: bool) -> bool:
 
 type TargetArtifacts = dict[str, tuple[Path, dict[str, Any], str]]
 type ReleaseArtifacts = dict[str, TargetArtifacts]
+
+COMMIT_PATHS = {"github.com": "/commit/", "codeberg.org": "/commit/", "gitlab.com": "/-/commit/"}
+LTO_LABELS = {False: "Off", "thin": "Thin", "full": "Full"}
+
+
+def _markdown_link(label: str, url: str) -> str:
+    destination = quote(url, safe=":/?#[]@!$&'*+,;=%")
+    return f"[{label}]({destination})"
+
+
+def _source_summary(name: str, source: dict[str, Any]) -> str:
+    if "url" in source:
+        return f"**Source:** {_markdown_link('Source archive', source['url'])}"
+
+    repository = source["repository"]
+    parsed = urlsplit(repository)
+    commit_path = COMMIT_PATHS.get(parsed.hostname or "")
+    if commit_path:
+        path = parsed.path.rstrip("/").removesuffix(".git")
+        repository = urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
+
+    sha = source["commit"]
+    template = source.get("commit_url_template")
+    commit_url = template.replace("{sha}", sha) if template else ""
+    if not commit_url and commit_path:
+        commit_url = repository + commit_path + sha
+    commit = f"`{sha[:7]}`"
+    if commit_url:
+        commit = _markdown_link(commit, commit_url)
+    return f"**Source:** {_markdown_link(name, repository)} `{source['tag']}` @ {commit}"
+
+
+def _release_body(name: str, targets: TargetArtifacts) -> str:
+    sample = next(iter(targets.values()))[1]
+    description = sample.get("description", "").strip()
+    provenance = sample["provenance"]
+    if provenance["type"] != "source-build":
+        provider = provenance.get("provider")
+        summary = f"**Imported build:** {provider}" if provider else "**Imported build**"
+        return "\n\n".join(filter(None, (description, summary)))
+
+    source = _source_summary(name, sample["source"]) if sample.get("source") else ""
+    builds: dict[tuple[str, str], list[str]] = {}
+    for target, (_, data, _) in sorted(targets.items()):
+        build = data.get("build", {})
+        compiler = build.get("compiler_version") or build.get("toolchain") or build.get("compiler", "")
+        lto = LTO_LABELS.get(build.get("lto"), "")
+        builds.setdefault((compiler, lto), []).append(target)
+
+    summaries = []
+    for (compiler, lto), platforms in builds.items():
+        fields = []
+        if compiler:
+            fields.append(f"**Compiler:** {compiler}")
+        if lto:
+            fields.append(f"**LTO:** {lto}")
+        if fields:
+            summary = " · ".join(fields)
+            if len(builds) > 1:
+                summary = f"- {', '.join(platforms)} · {summary}"
+            summaries.append(summary)
+    if len(builds) == 1:
+        summary = " · ".join(filter(None, (source, *summaries)))
+        return "\n\n".join(filter(None, (description, summary)))
+    return "\n\n".join(filter(None, (description, source, "\n".join(summaries))))
 
 
 def release_assets(github: "GitHub", release: dict[str, Any]) -> list[dict[str, Any]]:
@@ -231,9 +296,12 @@ def _load_catalog(github: GitHub, catalog_release: dict[str, Any] | None) -> dic
     return catalog
 
 
-def _publish_draft(github: GitHub, release: dict[str, Any]) -> None:
+def _publish_draft(github: GitHub, release: dict[str, Any], *, body: str | None = None) -> None:
     if release["draft"]:
-        github.request("PATCH", f"/releases/{release['id']}", json={"draft": False, "make_latest": "false"})
+        payload: dict[str, Any] = {"draft": False, "make_latest": "false"}
+        if body is not None:
+            payload["body"] = body
+        github.request("PATCH", f"/releases/{release['id']}", json=payload)
 
 
 def _published_entry(github: GitHub, release: dict[str, Any], name: str, version: str) -> dict[str, Any] | None:
@@ -286,6 +354,7 @@ def _publish_package(
     if not release["draft"]:
         print(f"Skipping published version {tag}; recovering its catalog entry from published archives", flush=True)
         return _published_entry(github, release, name, sample["version"])
+    body = _release_body(name, targets)
     entry = {"version": sample["version"], "version_code": sample["version_code"], "tag": tag, "targets": {}}
     if sample.get("description"):
         entry["description"] = sample["description"]
@@ -301,7 +370,7 @@ def _publish_package(
             "binaries": data["binaries"],
             "runtime": data.get("runtime", {}),
         }
-    _publish_draft(github, release)
+    _publish_draft(github, release, body=body)
     return entry
 
 

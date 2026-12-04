@@ -40,6 +40,11 @@ class GitSource(Model):
     tag: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
     commit: str = Field(pattern=r"^[0-9a-f]{40}$")
     recursive: bool = False
+    commit_url_template: str | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        pattern=r"^https://[^/?#{}\s]+[/?#][^{}\s]*\{sha\}[^{}\s]*$",
+    )
 
 
 # Keep the original public name for callers that construct pinned Git sources.

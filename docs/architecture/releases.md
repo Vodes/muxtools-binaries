@@ -56,6 +56,11 @@ Every declared target needs an archive and a matching native smoke report before
 the package can upload. The publisher assembles and verifies each new package
 release as a draft, then publishes it.
 
+Package release notes summarize the verified archive metadata. Source builds
+show the upstream source, pinned commit for Git sources, compiler, and LTO.
+Targets that share a compiler and LTO setting are grouped. Imported builds
+show their provider when one is recorded.
+
 ## Retries and existing releases
 
 - Versions already in the catalog are skipped. Their URLs and checksums are retained.

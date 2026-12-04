@@ -54,6 +54,7 @@ Git pins use:
 | `tag` | String | Starts with a letter or digit. Remaining characters can also include `.`, `_`, `/`, and `-`. |
 | `commit` | String | Exactly 40 lowercase hexadecimal characters. |
 | `recursive` | Boolean | Optional, defaults to `false`. Initialize nested Git submodules and collect their top-level notices. |
+| `commit_url_template` | String | Optional HTTPS commit page URL with a `{sha}` placeholder. Release notes substitute the full pinned commit. GitHub, Codeberg, and GitLab.com have built-in URL formats. |
 
 ```toml
 [source]
