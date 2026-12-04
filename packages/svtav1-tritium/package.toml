@@ -1,15 +1,15 @@
 schema_version = 1
 name = "svtav1-tritium"
 description = "SVT-AV1 Tritium encoder with FFMS2 input"
-version = "2026-11-07-25c3e38"
-version_code = 1
+version = "2026-12-03-4434c56"
+version_code = 2
 type = "source-build"
 
 [source]
 repository = "https://github.com/Uranite/svt-av1-tritium.git"
-tag = "pgo-build-2026-11-07-25c3e38"
+tag = "pgo-build-2026-12-03-4434c56"
 # PGO tags point to bookkeeping commits; build the source commit named by the tag.
-commit = "25c3e382a43286598ded2ad1d9b66d3141b2a2ea"
+commit = "4434c5637841e567db238a94fca466b3f9775d0d"
 
 [dependencies.dovi]
 repository = "https://github.com/quietvoid/dovi_tool.git"
