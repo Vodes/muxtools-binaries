@@ -37,6 +37,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.0.1
       - name: Resolve updates
         env:
+          GH_TOKEN: ${{ github.token }}
           PACKAGE: ${{ matrix.package }}
         run: uv run --frozen muxtools-build updates --package "$PACKAGE" --apply
       - name: Format and lint updated manifest

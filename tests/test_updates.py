@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from muxtools_binaries.updates import discover, latest_tag, update_definition
+from muxtools_binaries.updates import discover, get_json, latest_tag, update_definition
 
 
 def test_discovery_preserves_toml_formatting(tmp_path, monkeypatch):
@@ -69,3 +69,32 @@ def test_post_release_version_is_preserved_until_upstream_changes(package, monke
     updated = update_definition(data, root=recipe_root)
     assert updated["version"] == "2.0"
     assert updated["version_code"] == 3
+
+
+def test_get_json_authenticates_only_github_api_requests(monkeypatch):
+    seen = []
+
+    def fake_get(url, *, headers, follow_redirects, timeout):
+        seen.append((url, headers))
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"ok": True})
+
+    monkeypatch.setattr("muxtools_binaries.updates.httpx2.get", fake_get)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+
+    assert get_json("https://api.github.com/repos/example/repo/releases") == {"ok": True}
+    assert seen[-1][1] == {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+
+    monkeypatch.setenv("GITHUB_TOKEN", "fallback-token")
+    get_json("https://api.github.com/repos/example/repo/releases")
+    assert seen[-1][1]["Authorization"] == "Bearer fallback-token"
+
+    monkeypatch.setenv("GH_TOKEN", "primary-token")
+    get_json("https://api.github.com/repos/example/repo/releases")
+    assert seen[-1][1]["Authorization"] == "Bearer primary-token"
+
+    get_json("https://example.test/data.json")
+    assert seen[-1][1] == {"Accept": "application/json"}
+
+    get_json("http://api.github.com/repos/example/repo/releases")
+    assert seen[-1][1] == {"Accept": "application/json"}

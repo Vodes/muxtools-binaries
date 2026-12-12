@@ -1,12 +1,14 @@
 import copy
 import hashlib
 import json
+import os
 import re
 import subprocess
 import tomllib
 from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx2
 import tomlkit
@@ -45,8 +47,22 @@ def latest_tag(source: dict[str, Any], prefix: str = "") -> dict[str, Any]:
     return dict(source, tag=tag, commit=commit)
 
 
+def _json_headers(url: str) -> dict[str, str]:
+    parsed = urlsplit(url)
+    if parsed.scheme == "https" and parsed.hostname == "api.github.com" and parsed.port in (None, 443):
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        token = os.environ.get("GH_TOKEN", "").strip() or os.environ.get("GITHUB_TOKEN", "").strip()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        return headers
+    return {"Accept": "application/json"}
+
+
 def get_json(url: str) -> Any:
-    response = httpx2.get(url, headers={"Accept": "application/json"}, follow_redirects=True, timeout=60)
+    response = httpx2.get(url, headers=_json_headers(url), follow_redirects=True, timeout=60)
     response.raise_for_status()
     return response.json()
 
