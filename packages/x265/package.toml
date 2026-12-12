@@ -2,8 +2,8 @@ schema_version = 1
 name = "x265"
 # Upstream description: https://www.x265.org/
 description = "HEVC/H.265 Encoder"
-version = "4.3.post1"
-version_code = 5
+version = "4.4"
+version_code = 6
 type = "source-build"
 
 [build]
@@ -19,8 +19,8 @@ ENABLE_HDR10_PLUS = true
 
 [source]
 repository = "https://github.com/Multicorewareinc/x265.git"
-tag = "4.3"
-commit = "e9b88125dc21393b3fd8d68e98083bdfb89778a8"
+tag = "4.4"
+commit = "8a37c0476b0399002f45c371bfafaea1c3176838"
 
 # Upstream already uses -O3 in the release profile so we're not specifying any flags here
 [targets.linux-x86_64]
