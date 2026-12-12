@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   prepare:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: read
@@ -29,10 +29,10 @@ jobs:
       has_releases: ${{ steps.matrix.outputs.has_releases }}
       validation_fingerprint: ${{ steps.matrix.outputs.validation_fingerprint }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Select builds and check prior validation
         id: matrix
         env:
@@ -54,14 +54,13 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: astral-sh/setup-uv@v10.0.1
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Restore source archives
         uses: actions/cache@v5
         with:
           path: build/downloads
           key: source-archives-${{ matrix.package }}-${{ matrix.target }}-${{ hashFiles('packages/**/package.toml') }}
-          restore-keys: source-archives-${{ matrix.package }}-${{ matrix.target }}-
       - name: Resolve builder
         if: matrix.builder_kind == 'container'
         id: builder
@@ -118,7 +117,7 @@ jobs:
           TARGET: ${{ matrix.target }}
           CHANNEL: ${{ matrix.channel }}
         run: uv run --frozen muxtools-build build "$PACKAGE" --target "$TARGET" --channel "$CHANNEL"
-      - uses: actions/upload-artifact@v7.0.1
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.channel == 'release' && 'release-' || '' }}package-${{ matrix.package }}-${{ matrix.target }}
           path: dist/*
@@ -133,14 +132,14 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
         with:
           submodules: true
-      - uses: astral-sh/setup-uv@v10.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Build Zimtohrli from source
         if: matrix.target == 'linux-arm64'
         run: uv sync --frozen --no-binary-package zimtohrli
-      - uses: actions/download-artifact@v8.0.1
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.channel == 'release' && 'release-' || '' }}package-${{ matrix.package }}-${{ matrix.target }}
           path: dist
@@ -157,7 +156,7 @@ jobs:
       - name: Linux ABI baseline smoke tests
         if: runner.os == 'Linux'
         run: uv run --frozen python builder/baseline-test.py dist/*.tar.zst
-      - uses: actions/upload-artifact@v7.0.1
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.channel == 'release' && 'release-' || '' }}report-${{ matrix.package }}-${{ matrix.target }}
           path: dist/*.report.json
@@ -171,13 +170,13 @@ jobs:
       needs.prepare.outputs.validation_fingerprint != '' &&
       ((needs.prepare.outputs.has_packages == 'false' && needs.build.result == 'skipped' && needs.smoke.result == 'skipped') ||
        (needs.build.result == 'success' && needs.smoke.result == 'success')) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Write validation marker
         env:
           FINGERPRINT: ${{ needs.prepare.outputs.validation_fingerprint }}
         run: printf '%s\n' "$FINGERPRINT" > validation.txt
-      - uses: actions/upload-artifact@v7.0.1
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-validation-v1-${{ github.run_attempt }}-${{ needs.prepare.outputs.validation_fingerprint }}
           path: validation.txt
@@ -186,16 +185,16 @@ jobs:
   publish:
     needs: [prepare, build, smoke]
     if: success() && needs.prepare.outputs.has_releases == 'true' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     concurrency:
       group: binary-publishing
       queue: max
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: astral-sh/setup-uv@v10.0.1
-      - uses: actions/download-artifact@v8.0.1
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           pattern: release-*

@@ -7,21 +7,21 @@ permissions:
   contents: read
 jobs:
   prepare:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       packages: ${{ steps.packages.outputs.packages }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
         with:
           ref: main
-      - uses: astral-sh/setup-uv@v10.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - id: packages
         run: |
           packages=$(uv run --frozen python -c 'import json; from pathlib import Path; from muxtools_binaries.models import load_packages; print(json.dumps(list(load_packages(Path.cwd()))))')
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
   discover:
     needs: prepare
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
       pull-requests: write
@@ -31,10 +31,10 @@ jobs:
       matrix:
         package: ${{ fromJSON(needs.prepare.outputs.packages) }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
         with:
           ref: main
-      - uses: astral-sh/setup-uv@v10.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Resolve updates
         env:
           GH_TOKEN: ${{ github.token }}
