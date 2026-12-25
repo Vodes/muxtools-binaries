@@ -162,36 +162,26 @@ def build_encoder(
 
 def checks(package: Package, target: str) -> CheckSuite:
     suite = default_checks(package)
-    args = ["-i", "{source}", "-w", "{width}", "-h", "{height}"]
+    args = [
+        "-i",
+        "{source}",
+        "-w",
+        "{width}",
+        "-h",
+        "{height}",
+        "--fps-num",
+        "24",
+        "--fps-denom",
+        "1",
+        "--input-depth",
+        "{bit_depth}",
+        "--frames",
+        "1",
+    ]
     if package.name == "svtav1-essential":
-        args += [
-            "--fps-num",
-            "24",
-            "--fps-denom",
-            "1",
-            "--input-depth",
-            "{bit_depth}",
-            "--frames",
-            "1",
-            "--speed",
-            "faster",
-            "--webm",
-        ]
-    elif package.name == "svtav1-tritium":
-        args += [
-            "--fps-num",
-            "24",
-            "--fps-denom",
-            "1",
-            "--input-depth",
-            "{bit_depth}",
-            "--frames",
-            "1",
-            "--preset",
-            "11",
-        ]
+        args += ["--speed", "faster", "--webm"]
     else:
-        args += ["--fps", "24", "--input-depth", "{bit_depth}", "-n", "1", "--preset", "11"]
+        args += ["--preset", "11"]
     args += ["-b", "{output}"]
     suite.functional = [
         VideoCheck(
