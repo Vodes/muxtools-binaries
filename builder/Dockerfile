@@ -20,6 +20,26 @@ RUN dnf install -y dnf-plugins-core epel-release \
 ENV DEVTOOLSET_ROOTPATH=/opt/rh/gcc-toolset-16/root
 ENV PATH="/opt/clang/bin:/opt/rh/gcc-toolset-16/root/usr/bin:${PATH}"
 COPY --from=static_clang /opt/clang /opt/clang
+# static-clang links clang/lld against musl with PT_GNU_STACK=0 (128 KiB worker stack),
+# which overflows during ThinLTO in ld.lld; bump PT_GNU_STACK p_memsz to 8 MiB.
+RUN python3 - <<'EOF'
+import os, struct
+for tool in ("/opt/clang/bin/clang", "/opt/clang/bin/lld"):
+    with open(os.path.realpath(tool), "r+b") as f:
+        ehdr = f.read(64)
+        assert ehdr[:6] == b"\x7fELF\x02\x01", tool
+        phoff = struct.unpack_from("<Q", ehdr, 32)[0]
+        phent, phnum = struct.unpack_from("<HH", ehdr, 54)
+        for i in range(phnum):
+            off = phoff + i * phent
+            f.seek(off)
+            if struct.unpack_from("<I", f.read(4), 0)[0] == 0x6474E551:
+                f.seek(off + 40)
+                f.write(struct.pack("<Q", 8 << 20))
+                break
+        else:
+            raise RuntimeError(f"PT_GNU_STACK not found in {tool}")
+EOF
 RUN rm -f /opt/clang/bin/addr2line /opt/clang/bin/ar /opt/clang/bin/c++filt \
       /opt/clang/bin/nm /opt/clang/bin/objcopy /opt/clang/bin/objdump \
       /opt/clang/bin/ranlib /opt/clang/bin/readelf /opt/clang/bin/size \

@@ -4,6 +4,7 @@ import os
 import re
 import shlex
 import shutil
+import struct
 import tempfile
 from pathlib import Path
 
@@ -45,7 +46,28 @@ def qualify_cmake(ctx: BuildContext, source: Path, output: Path) -> None:
     shutil.copy2(executable, output / f"{ctx.target}-clang-msvc-clang-cl.exe")
 
 
+def check_clang_stack_size() -> None:
+    min_stack = 8 << 20
+    for tool in ("/opt/clang/bin/clang", "/opt/clang/bin/lld"):
+        path = Path(tool).resolve()
+        with path.open("rb") as handle:
+            ehdr = handle.read(64)
+            phoff = struct.unpack_from("<Q", ehdr, 32)[0]
+            phent, phnum = struct.unpack_from("<HH", ehdr, 54)
+            for index in range(phnum):
+                handle.seek(phoff + index * phent)
+                phdr = handle.read(56)
+                if struct.unpack_from("<I", phdr, 0)[0] == 0x6474E551:
+                    memsz = struct.unpack_from("<Q", phdr, 40)[0]
+                    if memsz < min_stack:
+                        raise ValueError(f"{path} PT_GNU_STACK p_memsz {memsz:#x} < {min_stack:#x}")
+                    break
+            else:
+                raise ValueError(f"PT_GNU_STACK not found in {path}")
+
+
 def main() -> None:
+    check_clang_stack_size()
     root = Path.cwd()
     output = root / "dist/qualification"
     output.mkdir(parents=True, exist_ok=True)
