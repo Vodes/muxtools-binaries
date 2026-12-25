@@ -169,8 +169,8 @@ def _build(root: Path, args: argparse.Namespace) -> None:
         if not args.inside:
             _build_in_container(root, args, image, revision)
             return
-    stage, checks = produce(root, package, args.target, args.jobs)
-    data = metadata(package, args.target, revision, image, args.channel)
+    stage, checks, used_rust = produce(root, package, args.target, args.jobs)
+    data = metadata(package, args.target, revision, image, args.channel, used_rust=used_rust)
     structural(stage, data, checks)
     print(pack(stage, data, root / "dist"))
 

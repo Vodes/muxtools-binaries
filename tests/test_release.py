@@ -85,6 +85,22 @@ def test_release_body_groups_compilers_and_lto(tmp_path):
         "- windows-x86_64 · **Compiler:** gcc · **LTO:** Off"
     )
 
+    rust_metadata = dict(
+        metadata,
+        build={
+            "toolchain": "clang",
+            "compiler_version": "clang version 23.1.8",
+            "rust_version": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+            "lto": "thin",
+        },
+    )
+    assert _release_body("tool", {"linux-x86_64": (artifact[0], rust_metadata, "digest")}) == (
+        "Audio encoder\n\n**Source:** [Source archive](https://example.test/encoder.tar.gz)"
+        " · **Compiler:** clang version 23.1.8"
+        " · **Rust:** rustc 1.101.0 (4fe83d837 2026-12-22)"
+        " · **LTO:** Thin"
+    )
+
 
 def test_release_body_for_imported_build(tmp_path):
     metadata = {

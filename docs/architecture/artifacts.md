@@ -40,7 +40,7 @@ remain on schema 1.
 | `provenance` | Build type, test or release channel, optional provider, and imported asset details. |
 | `builder` | Builder kind, backend, and repository revision; containers also record their pinned image. |
 | `source`, `dependencies` | Source pins, when present. |
-| `build` | Common and target recipe options; source builds also record toolchain, linker, versions, CPU levels, LTO, and extra flags. |
+| `build` | Common and target recipe options; source builds also record toolchain, linker, versions (including `rust_version` when Cargo is invoked), CPU levels, LTO, and extra flags. |
 | `runtime` | Linux requirements and exceptions, when declared. |
 
 `build.options` and `build.target_options` retain the separate manifest tables.

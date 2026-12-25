@@ -167,6 +167,21 @@ def test_native_metadata_omits_image_and_records_apple_linker_stderr(package, mo
         "revision": "revision",
     }
     assert data["build"]["linker_version"] == "Apple ld 123"
+    assert "rust_version" not in data["build"]
+
+
+def test_metadata_records_rust_version_only_when_used(package, monkeypatch):
+    def version(args, **kwargs):
+        if args == ["rustc", "--version"]:
+            return SimpleNamespace(stdout="rustc 1.101.0 (4fe83d837 2026-12-22)\n", stderr="")
+        return SimpleNamespace(stdout="clang version 23.1.8\n", stderr="")
+
+    monkeypatch.setattr("muxtools_binaries.artifacts.run", version)
+    without_rust = metadata(package, "linux-x86_64", "revision", "image", "test")
+    assert "rust_version" not in without_rust["build"]
+
+    with_rust = metadata(package, "linux-x86_64", "revision", "image", "test", used_rust=True)
+    assert with_rust["build"]["rust_version"] == "rustc 1.101.0 (4fe83d837 2026-12-22)"
 
 
 @pytest.mark.parametrize("kind", ["zip", "tar", "7z"])

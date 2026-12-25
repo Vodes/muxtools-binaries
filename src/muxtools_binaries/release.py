@@ -63,18 +63,21 @@ def _release_body(name: str, targets: TargetArtifacts) -> str:
         return "\n\n".join(filter(None, (description, summary)))
 
     source = _source_summary(name, sample["source"]) if sample.get("source") else ""
-    builds: dict[tuple[str, str], list[str]] = {}
+    builds: dict[tuple[str, str, str], list[str]] = {}
     for target, (_, data, _) in sorted(targets.items()):
         build = data.get("build", {})
         compiler = build.get("compiler_version") or build.get("toolchain") or build.get("compiler", "")
+        rust = build.get("rust_version", "")
         lto = LTO_LABELS.get(build.get("lto"), "")
-        builds.setdefault((compiler, lto), []).append(target)
+        builds.setdefault((compiler, rust, lto), []).append(target)
 
     summaries = []
-    for (compiler, lto), platforms in builds.items():
+    for (compiler, rust, lto), platforms in builds.items():
         fields = []
         if compiler:
             fields.append(f"**Compiler:** {compiler}")
+        if rust:
+            fields.append(f"**Rust:** {rust}")
         if lto:
             fields.append(f"**LTO:** {lto}")
         if fields:

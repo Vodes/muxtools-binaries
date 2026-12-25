@@ -36,10 +36,12 @@ def cargo_calls(monkeypatch):
 
 def test_cli_build_uses_locked_vendoring_offline(package, tmp_path, cargo_calls):
     ctx = _context(package, tmp_path, "linux-x86_64")
+    assert not ctx.used_rust
 
     ctx.cargo_install(tmp_path / "source")
 
     vendor, install = cargo_calls
+    assert ctx.used_rust
     assert "--locked" in vendor.args
     assert install.config["source"]["vendored-sources"]["directory"] == str(vendor.args[-1])
     assert {"--locked", "--offline"} <= set(install.args)

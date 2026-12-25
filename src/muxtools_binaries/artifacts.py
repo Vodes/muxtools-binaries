@@ -14,7 +14,15 @@ from .models import Package, safe_path
 from .targets import BUILDERS, TARGETS, normalize_arch, normalize_os, target_spec, toolchain_spec
 
 
-def metadata(package: Package, target: str, revision: str, image: str | None, channel: str) -> dict[str, Any]:
+def metadata(
+    package: Package,
+    target: str,
+    revision: str,
+    image: str | None,
+    channel: str,
+    *,
+    used_rust: bool = False,
+) -> dict[str, Any]:
     config = package.targets[target]
     target_info = target_spec(target)
     native = BUILDERS[target_info.builder].platform is None
@@ -71,6 +79,8 @@ def metadata(package: Package, target: str, revision: str, image: str | None, ch
             linker=toolchain.linker,
             linker_version=linker_version,
         )
+        if used_rust:
+            data["build"]["rust_version"] = run(["rustc", "--version"], capture=True).stdout.splitlines()[0]
     if package.build:
         data.setdefault("build", {})["options"] = package.build
     if config.build:

@@ -71,6 +71,7 @@ class BuildContext:
         self.cache = root / "build" / "downloads"
         self.tier = "baseline"
         self.shared_prefix: Path | None = None
+        self.used_rust = False
         epoch = os.environ.get("SOURCE_DATE_EPOCH")
         self.build_epoch = int(epoch) if epoch is not None else int(time.time())
 
@@ -267,6 +268,7 @@ class BuildContext:
     def _cargo_environment(
         self, crate: Path, *, explicit_target: bool = False
     ) -> Generator[tuple[dict[str, str], list[str]], None, None]:
+        self.used_rust = True
         env = self.dependency_environment()
         with tempfile.TemporaryDirectory(prefix="muxtools-cargo-") as temporary:
             cargo_home = Path(temporary)
@@ -461,7 +463,7 @@ class BuildContext:
         destination.chmod(0o755)
 
 
-def produce(root: Path, package: Package, target: str, jobs: int) -> tuple[Path, CheckSuite]:
+def produce(root: Path, package: Package, target: str, jobs: int) -> tuple[Path, CheckSuite, bool]:
     target_info = target_spec(target)
     builder = BUILDERS[target_info.builder]
     if builder.platform is not None and os.environ.get("MUXTOOLS_BUILDER") != "1":
@@ -494,7 +496,7 @@ def produce(root: Path, package: Package, target: str, jobs: int) -> tuple[Path,
                     shutil.copy2(matches[0], stage / library)
             else:
                 reject_static_windows_runtimes(libraries, context.toolchain.abi, executable.name)
-    return stage, checks
+    return stage, checks, context.used_rust
 
 
 def builder_configuration(root: Path, target: str) -> dict[str, str | None]:
