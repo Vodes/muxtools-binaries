@@ -1,14 +1,14 @@
 schema_version = 1
 name = "svtav1-5fish"
 description = "5fish SVT-AV1 encoder"
-version = "2.3.261211"
-version_code = 7
+version = "4.3.261230"
+version_code = 8
 type = "source-build"
 
 [source]
 repository = "https://github.com/5fish/SVT-AV1.git"
-tag = "v2.3.261211"
-commit = "c0276d46450a2a2121bb0ccccf204b7ce59965b6"
+tag = "v4.3.261230"
+commit = "73485d6a5f602143b8dcc19a780f80c63d9ac125"
 
 [dependencies.dovi]
 repository = "https://github.com/quietvoid/dovi_tool.git"
