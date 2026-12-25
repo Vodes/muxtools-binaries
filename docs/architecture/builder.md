@@ -6,8 +6,8 @@ ARM64 macOS host; native builders reject a mismatched host and do not accept `--
 
 | Target | `gcc` | `clang` | `clang-msvc` |
 | --- | --- | --- | --- |
-| `windows-x86_64` | Fedora MinGW-w64 | LLVM 22 llvm-mingw/UCRT | LLVM 22 with xwin/MSVC |
-| `windows-arm64` | Unsupported | LLVM 22 llvm-mingw/UCRT | LLVM 22 with xwin/MSVC |
+| `windows-x86_64` | Fedora MinGW-w64 | LLVM 23 llvm-mingw/UCRT | LLVM 23 with xwin/MSVC |
+| `windows-arm64` | Unsupported | LLVM 23 llvm-mingw/UCRT | LLVM 23 with xwin/MSVC |
 | `macos-arm64` | Unsupported | Apple Clang | Unsupported |
 
 Architecture remains a target property. The toolchain name does not change between
@@ -32,14 +32,14 @@ versions. xwin installs only the Windows architecture matching its Linux builder
 | `schema_version` | Lock format marker, currently `3`. |
 | `builders.<name>.base` | Digest-pinned manylinux base identity. |
 | `builders.<name>.image` | Adopted derived image, in `registry/path@sha256:<digest>` form. |
-| `toolchains.llvm-mingw` | LLVM 22 host archives and checksums. |
+| `toolchains.llvm-mingw` | LLVM 23 host archives and checksums. |
 | `toolchains.xwin` | xwin archives, frozen manifest, SDK, CRT, and toolset pins. |
 
 The target registry selects either a container or native builder. Container builds
 read the locked `image` unless `--image` overrides it. Native builds execute directly
 and use the repository revision plus recorded Xcode compiler/linker versions as provenance.
 Those observed versions belong to each build environment; local tool and SDK
-versions are not assumed to match the `macos-15` CI runner.
+versions are not assumed to match the `macos-26` CI runner.
 
 ## Qualify and adopt an image
 
@@ -50,10 +50,11 @@ versions are not assumed to match the `macos-15` CI runner.
 
 ## Compiler runtimes
 
-Native GCC is the manylinux default. Native Linux Clang uses that GCC installation's
-C++ headers and runtime. Windows `clang` is the self-contained llvm-mingw/UCRT
-toolchain. `clang-msvc` uses normal `clang`/`clang++` argument syntax with the
-pinned xwin headers and libraries.
+Native GCC uses AlmaLinux 9 `gcc-toolset-16`. Native Linux Clang uses static
+LLVM 23 paired with that GCC installation's C++ headers and runtime. Windows
+`clang` is the self-contained llvm-mingw/UCRT toolchain. `clang-msvc` uses
+normal `clang`/`clang++` argument syntax with the pinned xwin headers and
+libraries.
 
 The helpers normally link compiler runtimes statically. Windows GCC keeps its
 existing fallback that bundles imported GCC, libstdc++, and winpthread DLLs.

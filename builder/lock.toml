@@ -1,40 +1,40 @@
 schema_version = 3
 
 [builders.manylinux-x86_64]
-base = "quay.io/pypa/manylinux_2_34_x86_64@sha256:934419fa742ff922855f464203cc0ad5afe3317a8541712a00cf3dc7fb893fc8"
+base = "quay.io/pypa/manylinux_2_34_x86_64@sha256:bb028a9ce225d0153f67f741be3b22941959f99a6c31ebece649f7508b97c180"
 # Replace these after qualifying and publishing a changed builder image.
-image = "ghcr.io/vodes/muxtools-builder@sha256:deecc8cd9b937ca31204d5e422b2fda7dd597446a207e62c64bac278d800c9c3"
+image = ""
 
 [builders.manylinux-arm64]
-base = "quay.io/pypa/manylinux_2_34_aarch64@sha256:db1a485b015c1d9a6d7e2929367a69a6f772964be06cca8fe585f959a47ec0b7"
-image = "ghcr.io/vodes/muxtools-builder@sha256:369fbb594464072d6eec51e3dd4833f75ef681e8c52b9a3399dd7451424fb76f"
+base = "quay.io/pypa/manylinux_2_34_aarch64@sha256:8596c9ccdaa3bf9265b1c0baf6765a9d5d46737a28c377e2d901f7c260b0e6b5"
+image = ""
 
 [toolchains.llvm-mingw]
-version = "20260616"
+version = "20261215"
 
 [toolchains.llvm-mingw.hosts.x86_64]
-url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20260616/llvm-mingw-20260616-ucrt-ubuntu-22.04-x86_64.tar.xz"
-sha256 = "534b92e067b22a6b4441f48ae9240a3341b17825d04d577eab0cf85c44b4deda"
+url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz"
+sha256 = "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be"
 
 [toolchains.llvm-mingw.hosts.arm64]
-url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20260616/llvm-mingw-20260616-ucrt-ubuntu-22.04-aarch64.tar.xz"
-sha256 = "e7e5d135d93d3f2a3beaaea633a5b0e66ac75391a53feae654391913dd76102b"
+url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-aarch64.tar.xz"
+sha256 = "8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5"
 
 [toolchains.xwin]
-version = "0.9.0"
-manifest_url = "https://download.visualstudio.microsoft.com/download/pr/f8d58e41-102a-4347-a567-60d7235da3b5/469b3396a3493df91870ce13c52015a92283a2d1c6fd12e5f7e55669be8050ca/VisualStudio.vsman"
+version = "0.10.0"
+manifest_url = "https://download.visualstudio.microsoft.com/download/pr/9c7f87fc-cb71-46b9-8031-d25fdb20ff5a/f20d9f1ee37641a79e4ae049ae4fbb8727d65aee2837e5609caf84623d8bb70f/VisualStudio.vsman"
 # Hash of the served bytes; the channel advertises a different digest.
-manifest_sha256 = "b60efac8768e31b4b0bb74d312a3fd3145de9bef7f794c050d498d079e540e11"
-sdk = "10.0.26100"
-crt = "14.44.17.14"
-toolset = "14.44.35220"
+manifest_sha256 = "3f82f14d31c63915cdf1e3caee5c562bb937727423e0d557abe52594addfc29f"
+sdk = "10.0.28000"
+crt = "14.50.18.0"
+toolset = "14.50.35735"
 
 [toolchains.xwin.hosts.x86_64]
-url = "https://github.com/Jake-Shadle/xwin/releases/download/0.9.0/xwin-0.9.0-x86_64-unknown-linux-musl.tar.gz"
-sha256 = "31e1033f30608ba6b821d17f1461042bd54c23424813c9b4e9ae15b6d32fa4cd"
+url = "https://github.com/Jake-Shadle/xwin/releases/download/0.10.0/xwin-0.10.0-x86_64-unknown-linux-musl.tar.gz"
+sha256 = "d870eb4b2f390878af6da1ccd3cf321d22fcb72720984853b4be732ae597fc88"
 xwin_arch = "x86_64"
 
 [toolchains.xwin.hosts.arm64]
-url = "https://github.com/Jake-Shadle/xwin/releases/download/0.9.0/xwin-0.9.0-aarch64-unknown-linux-musl.tar.gz"
-sha256 = "41466ca41e16fe7fc1b82a67babc7c3811021bf32de354b90b34d8c4edb153e2"
+url = "https://github.com/Jake-Shadle/xwin/releases/download/0.10.0/xwin-0.10.0-aarch64-unknown-linux-musl.tar.gz"
+sha256 = "6d56d28537a86f37aa3d041318898f25ee3100c6b6ec332ad873c28faf37be23"
 xwin_arch = "aarch64"

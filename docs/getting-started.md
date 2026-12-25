@@ -54,7 +54,7 @@ build and use the ARM builder explicitly:
 
 ```sh
 docker buildx build --platform linux/arm64 --build-arg BUILDER_ID=manylinux-arm64 \
-  --build-arg BASE=quay.io/pypa/manylinux_2_34_aarch64@sha256:db1a485b015c1d9a6d7e2929367a69a6f772964be06cca8fe585f959a47ec0b7 \
+  --build-arg BASE=quay.io/pypa/manylinux_2_34_aarch64@sha256:8596c9ccdaa3bf9265b1c0baf6765a9d5d46737a28c377e2d901f7c260b0e6b5 \
   --load -t muxtools-builder:arm64 -f builder/Dockerfile .
 uv run muxtools-build build flac --target linux-arm64 --image muxtools-builder:arm64
 ```
@@ -70,7 +70,7 @@ uv run muxtools-build build PACKAGE --target macos-arm64
 uv run muxtools-build test dist/PACKAGE-VERSION-macos-arm64.tar.zst
 ```
 
-The SVT-AV1, dovi-tool, and hdr10plus-tool packages require Rust 1.95.0.
+The SVT-AV1, dovi-tool, and hdr10plus-tool packages require Rust 1.101.0.
 For the SVT-AV1 packages, also install `cargo-c` with Homebrew.
 Build dates use the current time by default. Set `SOURCE_DATE_EPOCH` to a Unix
 timestamp to use a specific date and time in a rebuild.

@@ -85,9 +85,9 @@ jobs:
       - name: Install Rust tools
         if: matrix.builder_kind == 'native' && (startsWith(matrix.package, 'svtav1-') || matrix.package == 'dovi-tool' || matrix.package == 'hdr10plus-tool')
         env:
-          RUST_VERSION: "1.95.0"
-          RUSTUP_VERSION: "1.28.2"
-          RUSTUP_SHA256: "20ef5516c31b1ac2290084199ba77dbbcaa1406c45c1d978ca68558ef5964ef5"
+          RUST_VERSION: "1.101.0"
+          RUSTUP_VERSION: "1.29.4"
+          RUSTUP_SHA256: "217d1f3386b158fa54c14e234bf59b060abfb955d511e2603e94ace0467796f8"
         run: |
           rustup_init="$RUNNER_TEMP/rustup-init"
           curl -fL --retry 5 -o "$rustup_init" \

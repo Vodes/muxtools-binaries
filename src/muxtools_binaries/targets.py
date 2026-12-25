@@ -78,8 +78,8 @@ TARGETS = {
         "linux",
         "x86_64",
         "elf",
-        "ubuntu-24.04",
-        "ubuntu-24.04",
+        "ubuntu-26.04",
+        "ubuntu-26.04",
         "manylinux-x86_64",
         X86_CPU_FLAGS,
         elf_machine=62,
@@ -90,7 +90,7 @@ TARGETS = {
         "windows",
         "x86_64",
         "pe",
-        "ubuntu-24.04",
+        "ubuntu-26.04",
         "windows-2022",
         "manylinux-x86_64",
         X86_CPU_FLAGS,
@@ -101,8 +101,8 @@ TARGETS = {
         "linux",
         "arm64",
         "elf",
-        "ubuntu-24.04-arm",
-        "ubuntu-24.04-arm",
+        "ubuntu-26.04-arm",
+        "ubuntu-26.04-arm",
         "manylinux-arm64",
         ARM64_CPU_FLAGS,
         elf_machine=183,
@@ -113,7 +113,7 @@ TARGETS = {
         "windows",
         "arm64",
         "pe",
-        "ubuntu-24.04-arm",
+        "ubuntu-26.04-arm",
         "windows-11-arm",
         "manylinux-arm64",
         ARM64_CPU_FLAGS,
@@ -124,8 +124,8 @@ TARGETS = {
         "macos",
         "arm64",
         "macho",
-        "macos-15",
-        "macos-15",
+        "macos-26",
+        "macos-26",
         "native-macos-arm64",
         APPLE_ARM64_CPU_FLAGS,
     ),
@@ -164,8 +164,8 @@ def _native_toolchains(target: str) -> dict[str, ToolchainSpec]:
 
 LLVM_MINGW_ROOT = "/opt/llvm-mingw"
 XWIN_ROOT = "/opt/xwin"
-XWIN_CRT = "14.44.17.14"
-XWIN_SDK = "10.0.26100"
+XWIN_CRT = "14.50.18.0"
+XWIN_SDK = "10.0.28000"
 
 
 def _llvm_tool(name: str) -> str:

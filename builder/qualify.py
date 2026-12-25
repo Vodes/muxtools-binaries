@@ -74,10 +74,10 @@ def main() -> None:
             target_output = output / target
             target_output.mkdir(parents=True, exist_ok=True)
             for toolchain_name, toolchain in TOOLCHAINS[target].items():
-                if target_info.os == "windows" and toolchain.clang:
+                if toolchain.clang:
                     version = run([toolchain.cc, "--version"], capture=True).stdout.splitlines()[0]
-                    if not re.search(r"\b(?:clang )?version 22\.", version):
-                        raise ValueError(f"Windows toolchain is not LLVM 22: {version}")
+                    if not re.search(r"\b(?:clang )?version 23\.", version):
+                        raise ValueError(f"Clang toolchain is not LLVM 23: {version}")
                 lto_modes: tuple[bool | str, ...] = (False, "full", "thin") if toolchain.clang else (False, "full")
                 for lto in lto_modes:
                     package = package_for(target, toolchain_name, lto)
