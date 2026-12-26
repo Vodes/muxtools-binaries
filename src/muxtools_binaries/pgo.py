@@ -97,6 +97,14 @@ def pgo_host_context(ctx: BuildContext, pgo_work: Path) -> BuildContext:
     return BuildContext(ctx.root, ctx.package, host_target, pgo_work, pgo_stage, ctx.jobs)
 
 
+def pgo_generate_flags(ctx: BuildContext) -> tuple[str, ...]:
+    """Return compiler flags for -fprofile-generate."""
+    if ctx.target_info.os == "linux":
+        # llvm-mingw's aarch64 llvm-profdata is built without zlib, so emit uncompressed .profraw names.
+        return ("-fprofile-generate", "-mllvm", "-enable-name-compression=false")
+    return ("-fprofile-generate",)
+
+
 def pgo_use_flags(ctx: BuildContext, profdata: Path, work_dir: Path) -> tuple[str, ...]:
     """Return compiler flags for -fprofile-use, adding LP64->LLP64 remapping for Linux-to-Windows cross PGO."""
     flags = [f"-fprofile-use={profdata}", "-Wno-profile-instr-unprofiled", "-Wno-profile-instr-out-of-date"]

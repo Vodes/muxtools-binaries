@@ -12,7 +12,7 @@ from muxtools_binaries.build import BuildContext
 from muxtools_binaries.checks import reject_static_windows_runtimes
 from muxtools_binaries.io import run
 from muxtools_binaries.models import Package
-from muxtools_binaries.pgo import LP64_TO_LLP64_REMAP
+from muxtools_binaries.pgo import LP64_TO_LLP64_REMAP, pgo_generate_flags
 from muxtools_binaries.targets import TARGETS, TOOLCHAINS
 from muxtools_binaries.testing import binary_format, structural
 
@@ -86,7 +86,7 @@ def qualify_pgo(ctx: BuildContext, windows_target: str | None, work: Path) -> No
         )
 
     instrumented = work / f"{ctx.target}-pgo-gen"
-    compile_cxx(ctx, instrumented, cxxflags=("-fprofile-generate",), ldflags=("-fprofile-generate",))
+    compile_cxx(ctx, instrumented, cxxflags=pgo_generate_flags(ctx), ldflags=("-fprofile-generate",))
     profraw = work / f"{ctx.target}-qualify.profraw"
     run([instrumented], env=dict(os.environ, LLVM_PROFILE_FILE=str(profraw)))
     if not profraw.is_file() or not profraw.stat().st_size:
