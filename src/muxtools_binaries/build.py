@@ -124,7 +124,13 @@ class BuildContext:
     def prefix(self) -> Path:
         return self.shared_prefix or self.work / self.tier / "prefix"
 
-    def build_environment(self) -> dict[str, str]:
+    def build_environment(
+        self,
+        *,
+        extra_cflags: Sequence[str] = (),
+        extra_cxxflags: Sequence[str] = (),
+        extra_ldflags: Sequence[str] = (),
+    ) -> dict[str, str]:
         removed = {
             "CC",
             "CXX",
@@ -179,9 +185,11 @@ class BuildContext:
             common += ["-flto=thin" if self.config.lto == "thin" else "-flto"]
         env.update(tools)
         env.update(
-            CFLAGS=shlex.join(common + self.config.extra_cflags),
-            CXXFLAGS=shlex.join(common + cxx + self.config.extra_cxxflags),
-            LDFLAGS=shlex.join(common + link + [f"-L{self.prefix / 'lib'}"] + self.config.extra_ldflags),
+            CFLAGS=shlex.join([*common, *self.config.extra_cflags, *extra_cflags]),
+            CXXFLAGS=shlex.join([*common, *cxx, *self.config.extra_cxxflags, *extra_cxxflags]),
+            LDFLAGS=shlex.join(
+                [*common, *link, f"-L{self.prefix / 'lib'}", *self.config.extra_ldflags, *extra_ldflags]
+            ),
             CPPFLAGS=shlex.join([f"-I{self.prefix / 'include'}"]),
             PKG_CONFIG_LIBDIR=str(self.prefix / "lib/pkgconfig"),
             PKG_CONFIG_PATH="",
@@ -372,12 +380,27 @@ class BuildContext:
         *,
         install: bool = False,
         clang_cl: bool = False,
+        extra_cflags: Sequence[str] = (),
+        extra_cxxflags: Sequence[str] = (),
+        extra_ldflags: Sequence[str] = (),
     ) -> Path:
         if clang_cl and self.toolchain.abi != "msvc":
             raise ValueError("clang_cl=True requires the clang-msvc toolchain")
-        env = self.build_environment()
         if clang_cl:
-            env.update(self._clang_cl_environment())
+            env = self.build_environment()
+            env.update(
+                self._clang_cl_environment(
+                    extra_cflags=extra_cflags,
+                    extra_cxxflags=extra_cxxflags,
+                    extra_ldflags=extra_ldflags,
+                )
+            )
+        else:
+            env = self.build_environment(
+                extra_cflags=extra_cflags,
+                extra_cxxflags=extra_cxxflags,
+                extra_ldflags=extra_ldflags,
+            )
         build = self.work / self.tier / name
         options: dict[str, str | bool | int] = {
             "BUILD_SHARED_LIBS": False,
@@ -429,7 +452,13 @@ class BuildContext:
             run(["cmake", "--install", build], env=env)
         return build
 
-    def _clang_cl_environment(self) -> dict[str, str]:
+    def _clang_cl_environment(
+        self,
+        *,
+        extra_cflags: Sequence[str] = (),
+        extra_cxxflags: Sequence[str] = (),
+        extra_ldflags: Sequence[str] = (),
+    ) -> dict[str, str]:
         if not self.toolchain.host or not self.toolchain.sysroot or not self.toolchain.windres:
             raise ValueError("Incomplete clang-msvc toolchain")
         common = [
@@ -451,9 +480,11 @@ class BuildContext:
             "LD": self.toolchain.linker,
             "WINDRES": "/opt/llvm-mingw/bin/llvm-rc",
             "RC": "/opt/llvm-mingw/bin/llvm-rc",
-            "CFLAGS": shlex.join([*common, *self.config.extra_cflags]),
-            "CXXFLAGS": shlex.join([*common, "/EHsc", *self.config.extra_cxxflags]),
-            "LDFLAGS": shlex.join([f"/libpath:{self.prefix / 'lib'}", *library_paths, *self.config.extra_ldflags]),
+            "CFLAGS": shlex.join([*common, *self.config.extra_cflags, *extra_cflags]),
+            "CXXFLAGS": shlex.join([*common, "/EHsc", *self.config.extra_cxxflags, *extra_cxxflags]),
+            "LDFLAGS": shlex.join(
+                [f"/libpath:{self.prefix / 'lib'}", *library_paths, *self.config.extra_ldflags, *extra_ldflags]
+            ),
             "CPPFLAGS": shlex.join([f"/I{self.prefix / 'include'}"]),
         }
 

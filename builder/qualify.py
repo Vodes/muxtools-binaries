@@ -12,6 +12,7 @@ from muxtools_binaries.build import BuildContext
 from muxtools_binaries.checks import reject_static_windows_runtimes
 from muxtools_binaries.io import run
 from muxtools_binaries.models import Package
+from muxtools_binaries.pgo import LP64_TO_LLP64_REMAP
 from muxtools_binaries.targets import TARGETS, TOOLCHAINS
 from muxtools_binaries.testing import binary_format, structural
 
@@ -44,6 +45,73 @@ def qualify_cmake(ctx: BuildContext, source: Path, output: Path) -> None:
     imports = run(["objdump", "-p", executable], capture=True).stdout
     reject_static_windows_runtimes(re.findall(r"DLL Name: (\S+)", imports), ctx.toolchain.abi, executable.name)
     shutil.copy2(executable, output / f"{ctx.target}-clang-msvc-clang-cl.exe")
+
+
+def qualify_pgo(ctx: BuildContext, windows_target: str | None, work: Path) -> None:
+    pgo_source = work / "pgo.cpp"
+    pgo_source.write_text(
+        "#include <cstddef>\n#include <cstdint>\n#include <thread>\n"
+        "int accumulate(const uint16_t* data, intptr_t stride, uint64_t scale, size_t count) {\n"
+        "    int total = 0;\n"
+        "    for (size_t i = 0; i < count; ++i) total += int(data[i] + stride + scale);\n"
+        "    return total;\n"
+        "}\n"
+        "int main() {\n"
+        "    uint16_t buf[8] = {1, 2, 3, 4, 5, 6, 7, 8};\n"
+        "    int result = 0;\n"
+        "    std::thread t([&] { result = accumulate(buf, 4, 2, 8); });\n"
+        "    t.join();\n"
+        "    return result == 0;\n"
+        "}\n"
+    )
+
+    def compile_cxx(
+        build_ctx: BuildContext,
+        destination: Path,
+        *,
+        cxxflags: tuple[str, ...],
+        ldflags: tuple[str, ...] = (),
+    ) -> None:
+        env = build_ctx.build_environment(extra_cxxflags=cxxflags, extra_ldflags=ldflags)
+        run(
+            [
+                env["CXX"],
+                *shlex.split(env["CXXFLAGS"]),
+                pgo_source,
+                "-pthread",
+                *shlex.split(env["LDFLAGS"]),
+                "-o",
+                destination,
+            ]
+        )
+
+    instrumented = work / f"{ctx.target}-pgo-gen"
+    compile_cxx(ctx, instrumented, cxxflags=("-fprofile-generate",), ldflags=("-fprofile-generate",))
+    profraw = work / f"{ctx.target}-qualify.profraw"
+    run([instrumented], env=dict(os.environ, LLVM_PROFILE_FILE=str(profraw)))
+    if not profraw.is_file() or not profraw.stat().st_size:
+        raise ValueError(f"PGO instrumented run produced no profile data: {profraw}")
+    profdata = work / f"{ctx.target}-qualify.profdata"
+    run(["llvm-profdata", "merge", "-o", profdata, profraw])
+
+    strict_use = (
+        f"-fprofile-use={profdata}",
+        "-Werror=profile-instr-out-of-date",
+        "-Werror=profile-instr-unprofiled",
+        "-Werror=backend-plugin",
+    )
+    optimized = work / f"{ctx.target}-pgo-use"
+    compile_cxx(ctx, optimized, cxxflags=strict_use)
+    run([optimized])
+
+    if windows_target:
+        remap = work / "lp64-to-llp64.remap"
+        remap.write_text(LP64_TO_LLP64_REMAP)
+        win_package = package_for(windows_target, "clang", "thin")
+        win_ctx = BuildContext(ctx.root, win_package, windows_target, work, work, 1)
+        win_optimized = work / f"{windows_target}-pgo-use.exe"
+        compile_cxx(win_ctx, win_optimized, cxxflags=(*strict_use, f"-fprofile-remapping-file={remap}"))
+        binary_format(win_optimized, windows_target)
 
 
 def check_clang_stack_size() -> None:
@@ -158,6 +226,13 @@ def main() -> None:
                     package = package_for(target, toolchain_name, "thin")
                     ctx = BuildContext(root, package, target, work, work, 1)
                     qualify_cmake(ctx, cmake_source, target_output)
+                if target_info.os == "linux" and toolchain_name == "clang":
+                    package = package_for(target, toolchain_name, "thin")
+                    ctx = BuildContext(root, package, target, work, work, 1)
+                    windows_target = next(
+                        (candidate for candidate in targets if TARGETS[candidate].os == "windows"), None
+                    )
+                    qualify_pgo(ctx, windows_target, work)
     for target in targets:
         target_info = TARGETS[target]
         structural(
@@ -169,7 +244,7 @@ def main() -> None:
                 runtime={"requirements": ["libgcc_s.so.1"] if target_info.os == "linux" else []},
             ),
         )
-    version_tools = ["gcc", "clang", "ld", "ld.lld", "cmake", "ninja", "meson"]
+    version_tools = ["gcc", "clang", "llvm-profdata", "ld", "ld.lld", "cmake", "ninja", "meson"]
     if builder == "manylinux-x86_64":
         version_tools += ["nasm", "yasm", "gperf", "x86_64-w64-mingw32-gcc"]
     version_tools += ["/opt/llvm-mingw/bin/clang", "/opt/xwin-tools/xwin"]

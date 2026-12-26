@@ -82,6 +82,7 @@ COPY builder/lock.toml builder/install-toolchains.py /opt/builder/
 RUN python /opt/builder/install-toolchains.py
 COPY --from=llvm_mingw_runtime /usr/lib/*-linux-gnu/libstdc++.so.6* /opt/llvm-mingw/host-libs/
 ENV LD_LIBRARY_PATH="/opt/llvm-mingw/host-libs"
-RUN /opt/llvm-mingw/bin/clang --version | grep -q 'clang version 23\.'
+RUN /opt/llvm-mingw/bin/clang --version | grep -q 'clang version 23\.' && \
+    llvm-profdata --version | grep -q 'LLVM version 23\.'
 RUN rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\n' | sort > /opt/builder/packages.txt
 WORKDIR /work

@@ -33,6 +33,7 @@ versions. xwin installs only the Windows architecture matching its Linux builder
 | `builders.<name>.base` | Digest-pinned manylinux base identity. |
 | `builders.<name>.image` | Adopted derived image, in `registry/path@sha256:<digest>` form. |
 | `toolchains.llvm-mingw` | LLVM 23 host archives and checksums. |
+| `toolchains.llvm-project` | Pinned LLVM 23 source archive used to build `libclang_rt.profile.a` for Linux Clang PGO. |
 | `toolchains.xwin` | xwin archives, frozen manifest, SDK, CRT, and toolset pins. |
 
 The target registry selects either a container or native builder. Container builds

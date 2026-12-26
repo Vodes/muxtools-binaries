@@ -20,6 +20,11 @@ sha256 = "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be"
 url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-aarch64.tar.xz"
 sha256 = "8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5"
 
+[toolchains.llvm-project]
+version = "23.1.8"
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.8/llvm-project-23.1.8.src.tar.xz"
+sha256 = "3c29e3e3f31b01df916fabbbf3590bb1901e6e88f96daa1891f9722a33916433"
+
 [toolchains.xwin]
 version = "0.10.0"
 manifest_url = "https://download.visualstudio.microsoft.com/download/pr/9c7f87fc-cb71-46b9-8031-d25fdb20ff5a/f20d9f1ee37641a79e4ae049ae4fbb8727d65aee2837e5609caf84623d8bb70f/VisualStudio.vsman"

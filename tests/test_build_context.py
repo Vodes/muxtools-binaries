@@ -97,6 +97,32 @@ def test_cmake_defaults_overrides_and_install_environment(package, tmp_path, mon
     assert len(calls) == 2
 
 
+def test_cmake_ephemeral_extra_flags_do_not_mutate_target_config(package, tmp_path, monkeypatch):
+    ctx = BuildContext(tmp_path, package, "linux-x86_64", tmp_path / "work", tmp_path / "stage", 2)
+    original = (
+        list(ctx.config.extra_cflags),
+        list(ctx.config.extra_cxxflags),
+        list(ctx.config.extra_ldflags),
+    )
+    calls = []
+    monkeypatch.setattr("muxtools_binaries.build.run", lambda args, **kwargs: calls.append((args, kwargs)))
+
+    ctx.cmake(
+        "library",
+        tmp_path / "source",
+        {},
+        extra_cflags=("-fprofile-use=/tmp/p.profdata",),
+        extra_cxxflags=("-fprofile-use=/tmp/p.profdata",),
+        extra_ldflags=("-fprofile-use=/tmp/p.profdata",),
+    )
+
+    env = calls[0][1]["env"]
+    assert "-fprofile-use=/tmp/p.profdata" in shlex.split(env["CFLAGS"])
+    assert "-fprofile-use=/tmp/p.profdata" in shlex.split(env["CXXFLAGS"])
+    assert "-fprofile-use=/tmp/p.profdata" in shlex.split(env["LDFLAGS"])
+    assert (ctx.config.extra_cflags, ctx.config.extra_cxxflags, ctx.config.extra_ldflags) == original
+
+
 def test_native_macos_environment_and_cmake_keep_private_prefix_without_cross_isolation(package, tmp_path, monkeypatch):
     monkeypatch.setenv("SOURCE_DATE_EPOCH", "946684800")
     definition = package.model_dump()

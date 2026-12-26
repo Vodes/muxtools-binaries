@@ -179,6 +179,7 @@ def test_builder_lock_schema_and_pins():
     assert lock["schema_version"] == 3
     assert lock["toolchains"]["llvm-mingw"]["version"] == "20261215"
     assert set(lock["toolchains"]["llvm-mingw"]["hosts"]) == {"x86_64", "arm64"}
+    assert lock["toolchains"]["llvm-project"]["version"] == "23.1.8"
     assert lock["toolchains"]["xwin"]["version"] == "0.10.0"
     assert lock["toolchains"]["xwin"]["sdk"] == "10.0.28000"
     assert lock["toolchains"]["xwin"]["crt"] == "14.50.18.0"

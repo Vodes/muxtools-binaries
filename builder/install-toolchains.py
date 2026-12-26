@@ -1,4 +1,4 @@
-"""Install checksum-pinned Windows cross toolchains into the builder image."""
+"""Install checksum-pinned cross toolchains and Clang PGO runtime into the builder image."""
 
 import hashlib
 import json
@@ -6,6 +6,7 @@ import platform
 import shutil
 import subprocess
 import tarfile
+import time
 import tomllib
 import urllib.request
 from pathlib import Path
@@ -17,7 +18,21 @@ WORK = Path("/tmp/windows-toolchains")
 
 def download(url: str, digest: str, name: str) -> Path:
     destination = WORK / name
-    urllib.request.urlretrieve(url, destination)
+    last_error: Exception | None = None
+    for attempt in range(1, 4):
+        try:
+            with urllib.request.urlopen(url, timeout=180) as response, destination.open("wb") as stream:
+                shutil.copyfileobj(response, stream)
+            break
+        except OSError as error:
+            last_error = error
+            destination.unlink(missing_ok=True)
+            if attempt == 3:
+                raise
+            time.sleep(2 * attempt)
+    else:
+        assert last_error is not None
+        raise last_error
     with destination.open("rb") as stream:
         actual = hashlib.file_digest(stream, "sha256").hexdigest()
     if actual != digest:
@@ -40,10 +55,92 @@ def install_llvm_mingw(config: dict[str, Any], host: dict[str, str]) -> None:
     source = unpack(archive, WORK / "llvm-mingw")
     shutil.move(source, "/opt/llvm-mingw")
     Path("/opt/llvm-mingw/bin/clang-cl").symlink_to("clang")
+    Path("/opt/clang/bin/llvm-profdata").symlink_to("/opt/llvm-mingw/bin/llvm-profdata")
     windows_header = Path("/opt/llvm-mingw/generic-w64-mingw32/include/Windows.h")
     windows_header.symlink_to("windows.h")
     if config["version"] not in host["url"]:
         raise ValueError("The llvm-mingw archive URL does not match its locked version")
+
+
+def install_llvm_profile(config: dict[str, Any], host_arch: str) -> None:
+    if config["version"] not in config["url"]:
+        raise ValueError("The llvm-project archive URL does not match its locked version")
+    archive = download(config["url"], config["sha256"], "llvm-project.src.tar.xz")
+    prefix = f"llvm-project-{config['version']}.src"
+    source_root = WORK / "llvm-project"
+    source_root.mkdir()
+    subprocess.run(
+        [
+            "tar",
+            "-xf",
+            archive,
+            "-C",
+            source_root,
+            f"{prefix}/cmake",
+            f"{prefix}/compiler-rt",
+            f"{prefix}/llvm/cmake",
+            f"{prefix}/llvm/include/llvm/ProfileData",
+            f"{prefix}/third-party",
+        ],
+        check=True,
+    )
+    target_triple = f"{'aarch64' if host_arch == 'arm64' else 'x86_64'}-unknown-linux-gnu"
+    llvm_src = source_root / prefix / "llvm"
+    build_dir = WORK / "compiler-rt-profile"
+    subprocess.run(
+        [
+            "cmake",
+            "-G",
+            "Ninja",
+            "-S",
+            source_root / prefix / "compiler-rt",
+            "-B",
+            build_dir,
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DCMAKE_C_COMPILER=/opt/clang/bin/clang",
+            "-DCMAKE_CXX_COMPILER=/opt/clang/bin/clang++",
+            "-DCMAKE_AR=/opt/clang/bin/llvm-ar",
+            "-DCMAKE_RANLIB=/opt/clang/bin/llvm-ranlib",
+            "-DCMAKE_C_FLAGS=--gcc-toolchain=/opt/rh/gcc-toolset-16/root/usr",
+            "-DCMAKE_CXX_FLAGS=--gcc-toolchain=/opt/rh/gcc-toolset-16/root/usr",
+            f"-DLLVM_MAIN_SRC_DIR={llvm_src}",
+            f"-DLLVM_CMAKE_DIR={llvm_src / 'cmake' / 'modules'}",
+            "-DCOMPILER_RT_STANDALONE_BUILD=ON",
+            "-DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON",
+            "-DCOMPILER_RT_BUILD_BUILTINS=OFF",
+            "-DCOMPILER_RT_BUILD_SANITIZERS=OFF",
+            "-DCOMPILER_RT_BUILD_XRAY=OFF",
+            "-DCOMPILER_RT_BUILD_LIBFUZZER=OFF",
+            "-DCOMPILER_RT_BUILD_MEMPROF=OFF",
+            "-DCOMPILER_RT_BUILD_ORC=OFF",
+            "-DCOMPILER_RT_BUILD_CTX_PROFILE=OFF",
+            "-DCOMPILER_RT_BUILD_GWP_ASAN=OFF",
+            "-DCOMPILER_RT_BUILD_PROFILE=ON",
+            "-DCOMPILER_RT_INCLUDE_TESTS=OFF",
+            "-DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=ON",
+            f"-DCMAKE_C_COMPILER_TARGET={target_triple}",
+            f"-DCMAKE_CXX_COMPILER_TARGET={target_triple}",
+        ],
+        check=True,
+    )
+    subprocess.run(["cmake", "--build", build_dir, "--target", "profile", "--parallel"], check=True)
+    matches = sorted(build_dir.rglob("libclang_rt.profile*.a"))
+    if len(matches) != 1:
+        raise ValueError(f"Expected one built libclang_rt.profile archive, found {matches}")
+    resource_dir = Path(
+        subprocess.run(
+            ["/opt/clang/bin/clang", "-print-resource-dir"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    )
+    clang_major = config["version"].split(".", 1)[0]
+    if resource_dir.name != clang_major:
+        raise ValueError(f"Clang resource dir {resource_dir} does not match llvm-project {config['version']}")
+    destination = resource_dir / "lib" / target_triple / "libclang_rt.profile.a"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(matches[0], destination)
 
 
 def install_xwin(config: dict[str, Any], host: dict[str, str]) -> None:
@@ -139,6 +236,7 @@ def main() -> None:
     toolchains = lock["toolchains"]
     llvm_mingw = toolchains["llvm-mingw"]
     install_llvm_mingw(llvm_mingw, llvm_mingw["hosts"][host_arch])
+    install_llvm_profile(toolchains["llvm-project"], host_arch)
     xwin = toolchains["xwin"]
     install_xwin(xwin, xwin["hosts"][host_arch])
     shutil.rmtree(WORK)

@@ -226,6 +226,7 @@ TOML validation checks the argument types, not whether upstream accepts the flag
 | --- | --- | --- |
 | `build.bit_depths` | Integer array | Required. Unique values from `8`, `10`, and `12`; must include `8`. |
 | `build.cmake` | Table | Required. CMake definitions with string, boolean, or integer values. |
+| `build.pgo` | Table | `x265-pgo-vodes` only. Pinned `clip_url` (HTTPS) and `clip_sha256` (64 lowercase hex chars) for in-build PGO training. |
 
 See the [target override example](#target-overrides) above.
 
