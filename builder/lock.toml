@@ -3,11 +3,11 @@ schema_version = 3
 [builders.manylinux-x86_64]
 base = "quay.io/pypa/manylinux_2_34_x86_64@sha256:bb028a9ce225d0153f67f741be3b22941959f99a6c31ebece649f7508b97c180"
 # Replace these after qualifying and publishing a changed builder image.
-image = "ghcr.io/vodes/muxtools-builder@sha256:2fb4f25dc38be0c919ae31813f5423960666cdb6a12899713c27da56b08dbdd2"
+image = "ghcr.io/vodes/muxtools-builder@sha256:ed1fffc7d32e39e64da6f720890435b843475fd79ad08c0c4d41e54266ef6457"
 
 [builders.manylinux-arm64]
 base = "quay.io/pypa/manylinux_2_34_aarch64@sha256:8596c9ccdaa3bf9265b1c0baf6765a9d5d46737a28c377e2d901f7c260b0e6b5"
-image = "ghcr.io/vodes/muxtools-builder@sha256:472fc95ae861e721c36f052b1bd3bf936eeb19ea614e95bdcd1533d51daef84e"
+image = "ghcr.io/vodes/muxtools-builder@sha256:f3faeb3c28aefced2fe74a4d2c73649af3f0c57051e2b4f92b2db1697927f438"
 
 [toolchains.llvm-mingw]
 version = "20261215"

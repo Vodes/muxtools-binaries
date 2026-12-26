@@ -1,0 +1,63 @@
+schema_version = 1
+name = "x265-pgo-vodes"
+description = "HEVC/H.265 Encoder (PGO-optimized for muxtools defaults)"
+version = "4.4"
+version_code = 1
+type = "source-build"
+
+[build]
+bit_depths = [8, 10, 12]
+
+[build.cmake]
+CMAKE_BUILD_TYPE = "Release"
+CMAKE_POLICY_VERSION_MINIMUM = "3.5"
+ENABLE_SHARED = false
+ENABLE_ASSEMBLY = true
+ENABLE_LIBNUMA = false
+ENABLE_HDR10_PLUS = true
+
+[build.pgo]
+# Sol Levante (Netflix Open Content, CC BY 4.0) 1920x1080 10-bit 24fps anime clip
+clip_url = "https://raw.githubusercontent.com/Akatmks/build-svt-av1/7378caaa0b7ba5fa6ed3325592718d819dfe08fe/PGO.mkv.0"
+clip_sha256 = "43f589d06f474536e5cdc2825739349a25bcb009018c1b41821207e1c8dceae7"
+
+[source]
+repository = "https://github.com/Multicorewareinc/x265.git"
+tag = "4.4"
+commit = "8a37c0476b0399002f45c371bfafaea1c3176838"
+
+[targets.linux-x86_64]
+toolchain = "clang"
+lto = "thin"
+cpu_levels = ["baseline", "avx2", "avx512", "zn4"]
+extra_ldflags = ["-shared-libgcc", "-Wl,--strip-debug"]
+
+[targets.linux-x86_64.runtime]
+requirements = ["libgcc_s.so.1"]
+
+[targets.linux-arm64]
+toolchain = "clang"
+lto = "thin"
+extra_ldflags = ["-shared-libgcc", "-Wl,--strip-debug"]
+
+[targets.linux-arm64.runtime]
+requirements = ["libgcc_s.so.1"]
+
+[targets.windows-x86_64]
+toolchain = "clang"
+lto = "thin"
+cpu_levels = ["baseline", "avx2", "avx512", "zn4"]
+extra_ldflags = ["-Wl,--strip-debug"]
+
+[targets.windows-arm64]
+toolchain = "clang"
+lto = "thin"
+extra_ldflags = ["-Wl,--strip-debug"]
+
+[targets.macos-arm64]
+toolchain = "clang"
+lto = "thin"
+extra_ldflags = ["-Wl,-S"]
+
+[executables]
+x265 = ["--version"]
